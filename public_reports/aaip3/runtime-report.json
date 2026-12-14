@@ -4,6 +4,16 @@
   "details": {
     "tests": "passed",
     "mock_trace_sources": 5,
-    "bash_policy": "allow-listed"
+    "bash_policy": "allow-listed",
+    "rag": {
+      "retriever": "bm25",
+      "approval_gate": "human-required",
+      "retrieved_chunks": 1
+    },
+    "quality_dataset": {
+      "version": "aaip3-quality-v1",
+      "cases": 12,
+      "independent": true
+    }
   }
 }

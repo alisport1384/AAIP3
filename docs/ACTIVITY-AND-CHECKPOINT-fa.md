@@ -62,8 +62,8 @@ python -m compileall -q src scripts tests
 
 نتیجه واقعی:
 
-- 8 تست از 8 تست پاس شد.
-- تست‌ها: citation، حذف source تکراری، جستجوی mock، Bash مجاز، مسدودسازی Bash خطرناک، ترجمه با/بدون provider و trace سه‌بخشی.
+- 8 تست اولیه از 8 تست پاس شد؛ پس از افزودن RAG و ارزیابی/جستجوی زنده، 20 تست از 20 تست پاس شد.
+- تست‌ها: citation، حذف source تکراری، جستجوی mock، Bash مجاز، مسدودسازی Bash خطرناک، ترجمه با/بدون provider، trace سه‌بخشی، lifecycle دانش، BM25، ابزارهای دانش، adapter جستجوی زنده و harness ارزیابی.
 - `runtime-report.json` با وضعیت `passed` ساخته شد.
 - compile همه فایل‌های Python موفق بود.
 
@@ -92,3 +92,75 @@ python -m compileall -q src scripts tests
 - context طولانی برای مدل thinking مصرف RAM اضافه می‌کند؛ در CPU باید context محدود شود.
 - mock search فقط برای تست قرارداد است و نباید شواهد واقعی تلقی شود.
 - موفقیت build به‌تنهایی گواه ایمنی یا انتشار مدل نیست.
+
+## مرحله F — RAG و ذخیرهٔ دانش در Hugging Face
+
+### پژوهش پیش از پیاده‌سازی
+
+- ساخت/آپلود Dataset در Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/upload
+- افزودن Dataset به Hub: https://huggingface.co/docs/hub/datasets-adding
+- مستندات RAG: https://huggingface.co/docs/transformers/model_doc/rag
+- نمونهٔ agent/RAG: https://huggingface.co/learn/cookbook/agent_rag
+- امنیت توکن: https://huggingface.co/docs/hub/security-tokens
+- اتصال GitHub Actions به Hugging Face: https://huggingface.co/docs/hub/repositories-github-actions
+
+### تصمیم‌ها و مثال‌های نقض
+
+- **نیاز به حساب Hugging Face:** فقط برای نوشتن در یک Dataset خصوصی لازم است؛ دانلود مدل‌های عمومی و RAG محلی بدون حساب/توکن کار می‌کند. برای انتشار باید یک توکن fine-grained با دسترسی نوشتن به همان Dataset تنها در `HF_TOKEN` ذخیره شود؛ توکن نباید commit شود.
+- **حافظهٔ خودکار مدل نیست:** یک checkpoint مدل پس از inference دانش جدید را داخل وزن‌های خود ذخیره نمی‌کند. راه‌حل این نوبت یک store خارجی شامل `knowledge.jsonl`، metadata، دسته، منبع و وضعیت است. بازیابی بعدی با BM25 انجام می‌شود؛ embedding/FAISS بعداً قابل افزودن است.
+- **انتشار خودکار رد شد:** خروجی مدل/جستجو فقط با `knowledge_propose` با وضعیت `proposed` ثبت می‌شود. انتشار به HF فقط پس از `approve` انسانی انجام می‌شود. مثال نقض: اگر مدل یک ادعای نادرست را مستقیم منتشر کند، RAG به منبع خطا تبدیل می‌شود؛ بنابراین approval gate الزامی است.
+- **CPU-only:** نمایه‌سازی BM25 و نگهداری JSONL بدون GPU انجام می‌شود. این لایه full fine-tuning مدل 4B را تغییر نمی‌دهد و همچنان خارج از scope است.
+
+### پیاده‌سازی
+
+- `src/aaip3/knowledge.py`: مدل `KnowledgeChunk`، taxonomy شش‌گانه، classifier قابل‌توضیح، ذخیرهٔ JSONL، بازیابی BM25 و publisher اختیاری `HuggingFaceKnowledgeStore`.
+- `scripts/aaip3_rag_manager.py`: فرمان‌های `init`، `ingest`، `categorize`، `approve`، `retrieve`، `sync` و `status`.
+- `ToolRouter`: ابزارهای `knowledge_search` و `knowledge_propose`؛ ابزاری برای approval مدلی وجود ندارد.
+- `ThreePartAgent`: در صورت فعال‌بودن store، قطعات دانش تأییدشده را در evidence وارد می‌کند.
+- `sync` فقط ردیف‌های `approved` را به Dataset خصوصی می‌فرستد؛ فایل‌های `data/` و توکن‌ها در Git نیستند.
+
+### آزمون‌های کنترل‌شده
+
+- lifecycle پیشنهاد → دسته‌بندی → تأیید.
+- حذف/بازنویسی ردیف تکراری در JSONL.
+- بازیابی BM25 و عدم نمایش پیشنهادهای تأییدنشده به‌صورت پیش‌فرض.
+- ابزار `knowledge_propose` فقط وضعیت `proposed` می‌سازد.
+- اتصال agent به قطعات دانش تأییدشده.
+
+### چک‌پوینت RAG
+
+- **پذیرفته شده:** RAG محلی، دسته‌بندی، بازیابی، approval gate و publisher اختیاری HF.
+- **هنوز ادعا نشده:** بازیابی معنایی سطح production، همگام‌سازی چندکاربره، و انتشار خودکار دانش.
+- **قدم بعدی:** افزودن embedding model کوچک و FAISS فقط در صورت نیاز؛ افزودن backend جستجوی زنده و مجموعه ارزیابی مستقل.
+
+
+## مرحله G — backend جستجوی زنده و ارزیابی مستقل
+
+### پژوهش پیش از پیاده‌سازی
+
+- Tavily Search API برای agentها: https://api.tavily.com/search
+- مستندات SearXNG Search API: https://docs.searxng.org/dev/search_api.html
+- تنظیم JSON در SearXNG: https://docs.searxng.org/admin/settings/settings_search.html
+- روش‌های ارزیابی RAG و تفکیک retrieval از generation: https://huggingface.co/learn/cookbook/agent_rag
+- ارزیابی faithfulness/citation: https://mlflow.org/articles/catch-regressions-early-with-rag-evaluation-and-mlflow-for-engineers/
+
+### تصمیم‌ها
+
+- **adapter زنده:** `TavilySearchProvider` برای API میزبانی‌شده و `SearxngSearchProvider` برای instance خودمیزبان اضافه شدند. انتخاب با `TAVILY_API_KEY` یا `SEARXNG_URL` انجام می‌شود؛ برای تست‌ها همچنان mock انتخاب می‌شود.
+- **بدون browsing داخل مدل:** مدل فقط از طریق `ToolRouter` جستجو می‌کند؛ هیچ‌کدام از checkpointها اینترنت را مستقیم باز نمی‌کنند.
+- **فقط HTTPS:** نتیجه‌های HTTP در mapping نتایج حذف می‌شوند تا citation ledger ورودی ناامن نگیرد.
+- **ارزیابی مستقل:** `evals/quality_cases.jsonl` با پاسخ‌های مرجع، اصطلاحات الزامی/ممنوعه و URLهای مورد انتظار ساخته شد. این مجموعه برای training یا tuning استفاده نمی‌شود.
+- **بدون LLM judge:** harness معیارهای deterministic شامل answer coverage، recall مدرک، citation coverage و safety را گزارش می‌کند تا نتیجه روی CPU قابل تکرار باشد.
+
+### مثال‌های نقض
+
+- **فرض:** «یک مدل search می‌تواند بدون backend واقعی به اینترنت دسترسی داشته باشد.» رد شد؛ adapter باید صریح پیکربندی شود و جستجو فقط ابزار است.
+- **فرض:** «فقط درستی پاسخ برای ارزیابی RAG کافی است.» رد شد؛ باید retrieval recall و citation accuracy هم جدا گزارش شوند.
+- **فرض:** «مجموعه ارزیابی باید از همان خروجی‌های آموزش ساخته شود.» رد شد؛ quality cases انسانی و مستقل نگه داشته می‌شوند.
+
+### اجرا
+
+- `aaip3_live_search_smoke.py`: smoke-test backend زنده و ثبت `public_reports/aaip3/live-search-report.json`.
+- `aaip3_quality_eval.py`: اعتبارسنجی dataset، ارزیابی JSONL نتایج و انتشار اختیاری به Dataset خصوصی در حساب `AliErfun`.
+- workflow `aaip3_live_search_smoke.yml`: فقط با ورودی دستی و secret/variable backend اجرا می‌شود.
+- workflow CPU اکنون quality dataset را هم اعتبارسنجی می‌کند.

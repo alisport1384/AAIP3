@@ -35,6 +35,56 @@ PYTHONPATH=src python scripts/aaip3_build_component.py --component search
 
 The search checkpoint still needs a real search service for live web results. The repository includes a deterministic mock provider for tests and development.
 
+## Optional knowledge/RAG layer
+
+The repository now includes a dependency-free local knowledge store and BM25 retriever:
+
+```bash
+PYTHONPATH=src python scripts/aaip3_rag_manager.py init
+PYTHONPATH=src python scripts/aaip3_rag_manager.py ingest --text "CPU inference works with GGUF" --category technical
+PYTHONPATH=src python scripts/aaip3_rag_manager.py categorize --all
+PYTHONPATH=src python scripts/aaip3_rag_manager.py approve --all
+PYTHONPATH=src python scripts/aaip3_rag_manager.py retrieve --query "CPU inference"
+```
+
+New knowledge is written as `proposed` by default. A human must run `approve` before it is eligible for Hugging Face publication. `knowledge_search` is available to the agent, while `knowledge_propose` only creates a proposal and cannot silently publish it.
+
+For a private Hugging Face Dataset repository, create a Hugging Face account and a fine-grained write token scoped to that one dataset repository. Put the token in the `HF_TOKEN` GitHub Actions secret or environment variable; never commit it. Then run:
+
+```bash
+HF_TOKEN=... PYTHONPATH=src python scripts/aaip3_rag_manager.py sync --hf-repo your-name/aaip3-knowledge
+```
+
+The local JSONL/BM25 path works without a Hugging Face account. HF sync is optional and uploads only approved chunks. Embeddings/FAISS can be added later; the first index is intentionally CPU-friendly and auditable.
+
+## Live web search backend
+
+The `web_search` tool can use a real backend instead of the deterministic mock:
+
+- `TAVILY_API_KEY`: Tavily hosted Search API, selected first when configured.
+- `SEARXNG_URL`: self-hosted SearXNG instance with JSON enabled.
+
+```bash
+TAVILY_API_KEY=... PYTHONPATH=src python scripts/aaip3_live_search_smoke.py --query "Qwen3-4B GGUF"
+```
+
+The adapters accept only HTTPS source URLs and preserve titles, URLs, and snippets for citations. The model still does not browse by itself; it calls this configured provider through `ToolRouter`.
+
+## Independent quality evaluation
+
+The frozen cases in `evals/quality_cases.jsonl` are authored for evaluation only and are not training data. The deterministic harness scores answer coverage, retrieval recall, citation coverage, and forbidden-claim safety without an LLM judge:
+
+```bash
+PYTHONPATH=src python scripts/aaip3_quality_eval.py validate
+PYTHONPATH=src python scripts/aaip3_quality_eval.py evaluate --results /tmp/aaip3-quality-results.jsonl
+```
+
+To publish the frozen set to a private Hugging Face Dataset under the `AliErfun` account, use a scoped token and an explicit repository name:
+
+```bash
+HF_TOKEN=... PYTHONPATH=src python scripts/aaip3_quality_eval.py publish --hf-repo AliErfun/aaip3-quality-eval
+```
+
 ## Research and limits
 
 The research trail, counterexamples, rejected assumptions, and checkpoints are recorded in [`docs/ACTIVITY-AND-CHECKPOINT-fa.md`](docs/ACTIVITY-AND-CHECKPOINT-fa.md). A successful build means that the artifact was created and validated; it does not certify model quality, safety, or production readiness.

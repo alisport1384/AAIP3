@@ -1,0 +1,42 @@
+name: AAIP3 live search smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      query:
+        description: Query used to verify the configured live search backend
+        required: true
+        default: official Qwen3-4B-Thinking-2507 GGUF
+        type: string
+      limit:
+        description: Maximum number of results
+        required: true
+        default: 5
+        type: number
+
+permissions:
+  contents: read
+
+jobs:
+  live-search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: src
+      TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+      SEARXNG_URL: ${{ vars.SEARXNG_URL }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-ci-cpu.txt
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -r requirements-ci-cpu.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Call configured live backend
+        run: >-
+          python scripts/aaip3_live_search_smoke.py
+          --query "${{ inputs.query }}"
+          --limit ${{ inputs.limit }}

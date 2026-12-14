@@ -1,6 +1,9 @@
 import unittest
+import tempfile
+from pathlib import Path
 
 from aaip3.contracts import ToolCall
+from aaip3.knowledge import JsonlKnowledgeStore, make_chunk
 from aaip3.tools import MockSearchProvider, MockTranslationProvider, RestrictedBashExecutor, ToolRouter
 
 
@@ -33,6 +36,22 @@ class ToolTests(unittest.TestCase):
         result = router.execute(ToolCall("1", "translate", {"text": "hello", "target_language": "fa"}))
         self.assertTrue(result.ok)
         self.assertEqual(result.value["text"], "[fa] hello")
+
+    def test_knowledge_tools_propose_and_retrieve(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = JsonlKnowledgeStore(Path(directory) / "knowledge.jsonl")
+            store.upsert(make_chunk("CPU inference is supported.", status="approved"))
+            router = ToolRouter(MockSearchProvider(), knowledge_store=store)
+            proposed = router.execute(
+                ToolCall("1", "knowledge_propose", {"text": "HF sync requires approval."})
+            )
+            self.assertTrue(proposed.ok)
+            self.assertEqual(proposed.value["status"], "proposed")
+            retrieved = router.execute(
+                ToolCall("2", "knowledge_search", {"query": "CPU inference", "limit": 5})
+            )
+            self.assertTrue(retrieved.ok)
+            self.assertEqual(retrieved.value[0]["text"], "CPU inference is supported.")
 
 
 if __name__ == "__main__":

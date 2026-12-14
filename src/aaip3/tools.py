@@ -3,7 +3,7 @@ from __future__ import annotations
 import shlex
 import subprocess
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 from .contracts import Source, ToolCall, ToolResult
 
@@ -15,6 +15,21 @@ class SearchProvider(Protocol):
 
 class TranslationProvider(Protocol):
     def translate(self, text: str, target_language: str) -> str:
+        ...
+
+
+class KnowledgeStore(Protocol):
+    def retrieve(self, query: str, *, limit: int = 5, include_proposed: bool = False) -> list[Any]:
+        ...
+
+    def propose(
+        self,
+        text: str,
+        *,
+        category: str | None = None,
+        source_url: str | None = None,
+        tags: tuple[str, ...] = (),
+    ) -> Any:
         ...
 
 
@@ -82,10 +97,12 @@ class ToolRouter:
         search_provider: SearchProvider,
         bash_executor: RestrictedBashExecutor | None = None,
         translation_provider: TranslationProvider | None = None,
+        knowledge_store: KnowledgeStore | None = None,
     ) -> None:
         self.search_provider = search_provider
         self.bash_executor = bash_executor
         self.translation_provider = translation_provider
+        self.knowledge_store = knowledge_store
 
     def execute(self, call: ToolCall) -> ToolResult:
         if call.name == "web_search":
@@ -110,4 +127,28 @@ class ToolRouter:
             target = str(call.arguments.get("target_language", "en"))
             translated = self.translation_provider.translate(text, target)
             return ToolResult(call.call_id, call.name, True, {"text": translated, "target_language": target})
+        if call.name == "knowledge_search":
+            if self.knowledge_store is None:
+                return ToolResult(call.call_id, call.name, False, None, "knowledge store is disabled")
+            query = str(call.arguments.get("query", ""))
+            limit = int(call.arguments.get("limit", 5))
+            include_proposed = bool(call.arguments.get("include_proposed", False))
+            results = self.knowledge_store.retrieve(query, limit=limit, include_proposed=include_proposed)
+            value = [result.to_dict() if hasattr(result, "to_dict") else result for result in results]
+            return ToolResult(call.call_id, call.name, True, value)
+        if call.name == "knowledge_propose":
+            if self.knowledge_store is None:
+                return ToolResult(call.call_id, call.name, False, None, "knowledge store is disabled")
+            text = str(call.arguments.get("text", ""))
+            category = call.arguments.get("category")
+            source_url = call.arguments.get("source_url")
+            tags = tuple(str(tag) for tag in call.arguments.get("tags", ()))
+            chunk = self.knowledge_store.propose(
+                text,
+                category=str(category) if category else None,
+                source_url=str(source_url) if source_url else None,
+                tags=tags,
+            )
+            value = chunk.to_dict() if hasattr(chunk, "to_dict") else chunk
+            return ToolResult(call.call_id, call.name, True, value)
         return ToolResult(call.call_id, call.name, False, None, f"unknown tool: {call.name}")

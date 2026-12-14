@@ -19,6 +19,18 @@
       "name": "translate",
       "arguments": {"text": "string", "target_language": "string"},
       "returns": "translated-text"
+    },
+    {
+      "name": "knowledge_search",
+      "arguments": {"query": "string", "limit": "integer", "include_proposed": "boolean"},
+      "returns": "knowledge-result-list",
+      "retrieval": "local-BM25-or-approved-RAG"
+    },
+    {
+      "name": "knowledge_propose",
+      "arguments": {"text": "string", "category": "string?", "source_url": "string?", "tags": "string[]"},
+      "returns": "knowledge-chunk",
+      "approval": "human-required-before-HF-sync"
     }
   ]
 }

@@ -1,0 +1,19 @@
+{
+  "providers": {
+    "tavily": {
+      "kind": "hosted",
+      "environment": "TAVILY_API_KEY",
+      "endpoint": "https://api.tavily.com/search",
+      "returns": "title-url-content"
+    },
+    "searxng": {
+      "kind": "self-hosted",
+      "environment": "SEARXNG_URL",
+      "endpoint": "/search?format=json",
+      "returns": "title-url-content-or-snippet"
+    }
+  },
+  "selection_order": ["tavily", "searxng"],
+  "test_provider": "mock",
+  "citation_policy": "https URLs only"
+}

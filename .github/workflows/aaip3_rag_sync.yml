@@ -1,0 +1,53 @@
+name: AAIP3 approved knowledge sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      hf_repo:
+        description: Private Hugging Face Dataset repository, for example your-name/aaip3-knowledge
+        required: true
+        type: string
+      pull_first:
+        description: Pull the remote dataset before publishing the local approved rows
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aaip3-rag-sync-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync-approved:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: src
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-ci-cpu.txt
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -r requirements-ci-cpu.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Require scoped Hugging Face write token
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "HF_TOKEN secret is required for private dataset sync."
+            exit 1
+          fi
+      - name: Sync only approved knowledge
+        run: >-
+          python scripts/aaip3_rag_manager.py
+          --store data/knowledge.jsonl
+          sync
+          --hf-repo "${{ inputs.hf_repo }}"
+          --hf-token-env HF_TOKEN
+          ${{ inputs.pull_first && '--pull' || '' }}

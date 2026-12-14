@@ -6,12 +6,15 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from aaip3.agent import ThreePartAgent
+from aaip3.evaluation import load_quality_cases
+from aaip3.knowledge import JsonlKnowledgeStore, make_chunk
 from aaip3.models import MockTextModel
 from aaip3.tools import MockSearchProvider, RestrictedBashExecutor, ToolRouter
 
@@ -71,10 +74,26 @@ def run_runtime_checks() -> dict[str, object]:
         router,
     )
     trace = agent.run("What evidence supports a CPU-only build?")
+    with tempfile.TemporaryDirectory(prefix="aaip3-runtime-rag-") as directory:
+        quality_cases = load_quality_cases(ROOT / "evals" / "quality_cases.jsonl")
+        knowledge = JsonlKnowledgeStore(Path(directory) / "knowledge.jsonl")
+        chunk = knowledge.propose("CPU-only GGUF inference is supported.")
+        knowledge.approve(chunk.id)
+        retrieval = knowledge.retrieve("GGUF inference")
     return {
         "tests": "passed",
         "mock_trace_sources": len(trace.search_results),
         "bash_policy": "allow-listed",
+        "rag": {
+            "retriever": "bm25",
+            "approval_gate": "human-required",
+            "retrieved_chunks": len(retrieval),
+        },
+        "quality_dataset": {
+            "version": "aaip3-quality-v1",
+            "cases": len(quality_cases),
+            "independent": True,
+        },
     }
 
 

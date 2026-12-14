@@ -1,0 +1,16 @@
+{
+  "thinking": {
+    "repo_id": "unsloth/Qwen3-4B-Thinking-2507-GGUF",
+    "filename": "Qwen3-4B-Thinking-2507-Q4_K_M.gguf",
+    "min_bytes": 2200000000,
+    "role": "reasoning-core",
+    "execution": "cpu-or-gpu-inference"
+  },
+  "search": {
+    "repo_id": "Mungert/II-Search-4B-GGUF",
+    "filename": "II-Search-4B-q4_k_m.gguf",
+    "min_bytes": 2700000000,
+    "role": "search-agent",
+    "execution": "cpu-or-gpu-inference"
+  }
+}

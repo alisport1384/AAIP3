@@ -1,0 +1,80 @@
+name: AAIP3 CPU-only three-part build
+
+on:
+  workflow_dispatch:
+    inputs:
+      model_smoke:
+        description: Load each downloaded GGUF for one CPU generation
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aaip3-cpu-three-part-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: src
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-ci-cpu.txt
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -r requirements-ci-cpu.txt
+      - run: python -m unittest discover -s tests -v
+      - run: python scripts/aaip3_build_component.py --component runtime
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aaip3-runtime-${{ github.run_id }}
+          path: public_reports/aaip3/runtime-report.json
+          if-no-files-found: error
+          compression-level: 0
+
+  model-components:
+    needs: contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [thinking, search]
+    env:
+      PYTHONPATH: src
+      PYTHONUNBUFFERED: "1"
+      OMP_NUM_THREADS: "3"
+      MKL_NUM_THREADS: "3"
+      CUDA_VISIBLE_DEVICES: ""
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements-ci-cpu.txt
+            requirements-models.txt
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -r requirements-ci-cpu.txt
+      - run: python -m pip install -r requirements-models.txt
+      - name: Download, validate and optionally smoke-test ${{ matrix.component }}
+        run: >-
+          python scripts/aaip3_build_component.py
+          --component ${{ matrix.component }}
+          ${{ inputs.model_smoke && '--smoke' || '' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aaip3-${{ matrix.component }}-${{ github.run_id }}
+          path: public_reports/aaip3/${{ matrix.component }}-report.json
+          if-no-files-found: error
+          compression-level: 0

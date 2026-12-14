@@ -1,0 +1,9 @@
+{
+  "component": "runtime",
+  "status": "passed",
+  "details": {
+    "tests": "passed",
+    "mock_trace_sources": 5,
+    "bash_policy": "allow-listed"
+  }
+}

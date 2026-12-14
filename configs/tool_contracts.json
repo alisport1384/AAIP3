@@ -1,0 +1,24 @@
+{
+  "tools": [
+    {
+      "name": "web_search",
+      "arguments": {"query": "string", "limit": "integer"},
+      "returns": "source-list"
+    },
+    {
+      "name": "web_visit",
+      "arguments": {"url": "string"},
+      "returns": "source-document"
+    },
+    {
+      "name": "bash",
+      "arguments": {"command": "string"},
+      "returns": "stdout-stderr-exit-code"
+    },
+    {
+      "name": "translate",
+      "arguments": {"text": "string", "target_language": "string"},
+      "returns": "translated-text"
+    }
+  ]
+}

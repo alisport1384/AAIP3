@@ -1,0 +1,12 @@
+{
+  "component": "thinking",
+  "status": "passed",
+  "details": {
+    "repo_id": "unsloth/Qwen3-4B-Thinking-2507-GGUF",
+    "filename": "Qwen3-4B-Thinking-2507-Q4_K_M.gguf",
+    "bytes": 2497281152,
+    "sha256": "ddd52e18200baab281c5c46f70d544ce4d4fe4846eab1608f2fff48a64554212",
+    "validated": true,
+    "smoke_output": "<think>\nOkay, the user just said \"Reply with OK.\" So they want me to respond with \"OK\" to acknowledge their request. I need to make sure I don't add anything extra since they specifically asked for just \"OK\". \n\nHmm, this seems straightforward but I should check if there's any hidden context"
+  }
+}

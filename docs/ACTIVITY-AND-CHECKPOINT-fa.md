@@ -69,10 +69,22 @@ python -m compileall -q src scripts tests
 
 ## چک‌پوینت فعلی
 
-- **پذیرفته شده:** طراحی سه‌بخشی، workflow CPU-only، قرارداد ابزار، گزارش‌نویسی، و تست‌های runtime.
-- **هنوز ادعا نشده:** دانلود واقعی دو checkpoint 4B در GitHub Actions، اجرای smoke model، سرعت CPU، کیفیت پاسخ، و اتصال backend جستجو.
-- **دلیل:** این موارد فقط با اجرای workflow روی runner واقعی قابل اثبات هستند.
-- **قدم بعدی:** push تغییرات به `AAIP3` و اجرای workflow با `model_smoke=true`. پس از موفقیت artifactهای `thinking-report.json` و `search-report.json` باید اندازه و SHA256 واقعی را بررسی کرد.
+- **پذیرفته شده:** طراحی سه‌بخشی، workflow CPU-only، قرارداد ابزار، گزارش‌نویسی، تست‌های runtime، دانلود واقعی دو checkpoint 4B و smoke-test CPU در GitHub Actions.
+- **هنوز ادعا نشده:** سرعت قابل قبول production، کیفیت معنایی پاسخ، و اتصال backend جستجوی زنده.
+- **دلیل:** موفقیت یک smoke generation فقط بارگذاری و اجرای مدل را اثبات می‌کند؛ معیار کیفیت یا backend نیست.
+- **قدم بعدی:** اتصال backend جستجوی زنده، افزودن مجموعه ارزیابی کیفیت مستقل، و تفکیک smoke-test از گیت انتشار. تغییر manifest مدل‌ها باید دوباره همین workflow را اجرا کند.
+
+## مرحله E — اجرای واقعی GitHub Actions
+
+- workflow: `AAIP3 CPU-only three-part build`.
+- run: `49389823674`.
+- نتیجه نهایی: `success`.
+- زمان‌ها: runtime حدود 12 ثانیه، thinking دقیقه 3:48، search دقیقه 4:35.
+- `Qwen3-4B-Thinking-2507-Q4_K_M.gguf`: `2,497,281,152` بایت؛ SHA256 برابر `ddd52e18200baab281c5c46f70d544ce4d4fe4846eab1608f2fff48a64554212`.
+- `II-Search-4B-q4_k_m.gguf`: `2,985,987,104` بایت؛ SHA256 برابر `94d8c99b74054abd248a59b44ca1a5fa7226c22d0c4550c070f836ede1941405`.
+- هر دو فایل magic `GGUF` و آستانه اندازه را پاس کردند و هر دو روی CPU یک generation واقعی تولید کردند.
+- artifactها دانلود و در `public_reports/aaip3/` ذخیره شدند؛ نتیجه فقط در لاگ GitHub باقی نمانده است.
+- مثال نقض نهایی: موفقیت smoke نشان می‌دهد ادعای «این مدل‌ها روی CPU قابل اجرا نیستند» رد می‌شود، اما این موفقیت هیچ ادعایی درباره سرعت production یا کیفیت پاسخ ایجاد نمی‌کند.
 
 ## محدودیت‌های تصمیم
 

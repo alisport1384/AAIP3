@@ -1,0 +1,12 @@
+{
+  "component": "search",
+  "status": "passed",
+  "details": {
+    "repo_id": "Mungert/II-Search-4B-GGUF",
+    "filename": "II-Search-4B-q4_k_m.gguf",
+    "bytes": 2985987104,
+    "sha256": "94d8c99b74054abd248a59b44ca1a5fa7226c22d0c4550c070f836ede1941405",
+    "validated": true,
+    "smoke_output": "<think>\nOkay, the user just said \"Reply with OK.\" I need to respond with a simple \"OK.\" Let me make sure I understand the request correctly. They want a confirmation that I've received their message and am ready to proceed. Since the instruction is straightforward, I should keep the response minimal. I'll"
+  }
+}

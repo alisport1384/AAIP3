@@ -1,0 +1,9 @@
+{
+  "dataset": "AliErfun/aaip3-quality-eval",
+  "url": "https://huggingface.co/datasets/AliErfun/aaip3-quality-eval",
+  "visibility": "public",
+  "cases": 12,
+  "published": true,
+  "public_pull_verified": true,
+  "token_used_for_pull": false
+}

@@ -23,7 +23,7 @@ The expected result file is JSONL with `id`, `answer`, `cited_urls`, and `retrie
 
 ## Public Hugging Face connection
 
-After the dataset exists as a public Hugging Face Dataset, it can be read without a token:
+The current public dataset `AliErfun/aaip3-quality-eval` can be read without a token:
 
 ```bash
 PYTHONPATH=src python scripts/aaip3_quality_eval.py pull --hf-repo AliErfun/aaip3-quality-eval

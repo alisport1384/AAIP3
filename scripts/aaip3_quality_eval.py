@@ -67,7 +67,7 @@ def pull_public_dataset(
         repo_id=repo_id,
         filename=filename,
         repo_type="dataset",
-        token=None,
+        token=False,
         local_dir=str(destination),
     )
     cases = load_quality_cases(target)

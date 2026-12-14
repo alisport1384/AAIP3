@@ -408,7 +408,7 @@ class HuggingFaceKnowledgeStore:
                 snapshot_download(
                     repo_id=self.repo_id,
                     repo_type="dataset",
-                    token=self.token,
+                    token=self.token or False,
                     local_dir=directory,
                 )
             )

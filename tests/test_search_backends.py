@@ -2,6 +2,8 @@ import json
 import unittest
 
 from aaip3.search_backends import (
+    FallbackSearchProvider,
+    SearxngDiscoveryProvider,
     SearxngSearchProvider,
     SearchBackendError,
     TavilySearchProvider,
@@ -45,13 +47,56 @@ class SearchBackendTests(unittest.TestCase):
         self.assertIn("/search?q=llm&format=json", captured["url"])
         self.assertEqual([source.title for source in sources], ["HTTPS"])
 
-    def test_live_factory_requires_configuration(self):
-        with self.assertRaises(SearchBackendError):
-            live_search_provider_from_env({})
+    def test_live_factory_defaults_to_public_discovery(self):
+        provider = live_search_provider_from_env({})
+        self.assertIsInstance(provider, SearxngDiscoveryProvider)
 
-    def test_live_factory_prefers_tavily(self):
+    def test_live_factory_wraps_tavily_with_fallback(self):
         provider = live_search_provider_from_env({"TAVILY_API_KEY": "key"})
-        self.assertIsInstance(provider, TavilySearchProvider)
+        self.assertIsInstance(provider, FallbackSearchProvider)
+        self.assertIsInstance(provider.primary, TavilySearchProvider)
+        self.assertIsInstance(provider.secondary, SearxngDiscoveryProvider)
+
+    def test_fallback_uses_secondary_after_primary_error(self):
+        class Failing:
+            def search(self, query, limit=5):
+                raise SearchBackendError("primary down")
+
+        class Working:
+            def search(self, query, limit=5):
+                return []
+
+        provider = FallbackSearchProvider(Failing(), Working())
+        self.assertEqual(provider.search("query"), [])
+
+    def test_discovery_filters_and_caches_json_endpoint(self):
+        instances = {
+            "https://good.example/": {
+                "network_type": "normal",
+                "tls": {"grade": "A"},
+                "uptime": {"uptimeMonth": 99},
+                "http": {"status_code": 200},
+                "timing": {"search": {"success_percentage": 100}},
+            },
+            "http://bad.example/": {
+                "network_type": "normal",
+                "tls": {"grade": "A"},
+                "uptime": {"uptimeMonth": 99},
+                "http": {"status_code": 200},
+                "timing": {"search": {"success_percentage": 100}},
+            },
+        }
+
+        def opener(request, timeout):
+            if request.full_url.endswith("/data/instances.json"):
+                return FakeResponse({"instances": instances})
+            self.assertIn("https://good.example/search", request.full_url)
+            return FakeResponse({"results": [{"title": "Found", "url": "https://example.org/found", "snippet": "ok"}]})
+
+        provider = SearxngDiscoveryProvider(opener=opener)
+        self.assertEqual(provider.search("query", limit=1)[0].url, "https://example.org/found")
+        self.assertEqual(provider.selected_url, "https://good.example/")
+        self.assertEqual(provider.search("second query", limit=1)[0].url, "https://example.org/found")
 
 
 if __name__ == "__main__":

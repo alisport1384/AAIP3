@@ -13,7 +13,14 @@
       "returns": "title-url-content-or-snippet"
     }
   },
-  "selection_order": ["tavily", "searxng"],
+  "selection_order": ["tavily", "searxng", "searxng-discovery"],
+  "fallback": {
+    "provider": "searxng-discovery",
+    "directory": "https://searx.space/data/instances.json",
+    "max_attempts": 3,
+    "minimum_tls_grade": "A-",
+    "minimum_uptime_month": 80
+  },
   "test_provider": "mock",
   "citation_policy": "https URLs only"
 }

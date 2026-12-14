@@ -62,7 +62,7 @@ python -m compileall -q src scripts tests
 
 نتیجه واقعی:
 
-- 8 تست اولیه از 8 تست پاس شد؛ پس از افزودن RAG و ارزیابی/جستجوی زنده، 20 تست از 20 تست پاس شد.
+- 8 تست اولیه از 8 تست پاس شد؛ پس از افزودن RAG و ارزیابی/جستجوی زنده، 22 تست از 22 تست پاس شد.
 - تست‌ها: citation، حذف source تکراری، جستجوی mock، Bash مجاز، مسدودسازی Bash خطرناک، ترجمه با/بدون provider، trace سه‌بخشی، lifecycle دانش، BM25، ابزارهای دانش، adapter جستجوی زنده و harness ارزیابی.
 - `runtime-report.json` با وضعیت `passed` ساخته شد.
 - compile همه فایل‌های Python موفق بود.
@@ -180,3 +180,25 @@ python -m compileall -q src scripts tests
 - ساخت repository یا آپلود فایل حتی برای dataset عمومی به authentication نیاز دارد؛ «عمومی» فقط نیاز به توکن هنگام خواندن را حذف می‌کند.
 - `scripts/aaip3_quality_eval.py pull` با `token=None` فقط dataset عمومی را می‌خواند؛ بنابراین پس از ساخت `AliErfun/aaip3-quality-eval` در رابط وب، اتصال بدون توکن ممکن است.
 - `publish --public` برای انتشار عمومی اضافه شد، اما همچنان به `HF_TOKEN` نوشتن محدود و جدا نیاز دارد.
+
+
+## مرحله I — fallback خودکار SearXNG
+
+### پژوهش و مشاهده
+
+- فهرست زندهٔ instanceها در `https://searx.space/data/instances.json` موجود است.
+- مستندات SearXNG تأکید می‌کند JSON به‌صورت پیش‌فرض غیرفعال است؛ instanceهای عمومی ممکن است `403` بدهند یا anti-bot برگردانند.
+- discovery فقط endpointهای HTTPS با `network_type=normal`، TLS `A-` یا بهتر و uptime ماهانه ≥ ۸۰٪ را انتخاب می‌کند و حداکثر ۳ endpoint را متوالی امتحان می‌کند.
+
+### نتیجهٔ آزمون واقعی
+
+- با Tavily جستجوی زنده موفق بود.
+- با حذف Tavily و فعال‌سازی discovery، آدرس‌های عمومی پیدا شدند، اما هیچ‌کدام در آن اجرا JSON معتبر برنگرداندند: `libresearch.space` پاسخ HTML/غیر JSON، `priv.au` محدودیت `429` و `search.chocolatemoo53.com` محدودیت `403` داشت.
+- این نتیجه یعنی discovery از نظر فنی کار می‌کند، اما public SearXNG نباید SLA تولیدی تلقی شود.
+
+### تصمیم
+
+- Tavily اولویت اول است؛ در صورت خرابی، discovery عمومی فقط به‌عنوان fallback محدود و بدون fan-out اجرا می‌شود.
+- برای کار پایدار، `SEARXNG_URL` به instance شخصی اشاره کند؛ compose محلی در مخزن موجود است.
+
+- dataset عمومی `AliErfun/aaip3-quality-eval` با ۱۲ case ساخته شد و `pull` آن با `token_used=false` تأیید شد.

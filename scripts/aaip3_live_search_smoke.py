@@ -25,7 +25,7 @@ def main() -> None:
         raise SystemExit(1)
     report = {
         "status": "passed" if sources else "empty",
-        "backend": type(provider).__name__,
+        "backend": getattr(provider, "last_provider", type(provider).__name__),
         "query": args.query,
         "results": [
             {"title": source.title, "url": source.url, "snippet": source.snippet}

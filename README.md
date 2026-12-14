@@ -70,6 +70,8 @@ TAVILY_API_KEY=... PYTHONPATH=src python scripts/aaip3_live_search_smoke.py --qu
 
 The adapters accept only HTTPS source URLs and preserve titles, URLs, and snippets for citations. The model still does not browse by itself; it calls this configured provider through `ToolRouter`.
 
+If Tavily is not configured or its request fails, the adapter discovers candidate public SearXNG URLs from `https://searx.space/data/instances.json`, filters for HTTPS/normal networking, TLS grade `A-` or better, and monthly uptime at least 80%, then probes at most three candidates sequentially for JSON. Public instances may disable JSON or block automation, so a self-hosted SearXNG instance remains the stable fallback.
+
 ### Getting `SEARXNG_URL`
 
 `SEARXNG_URL` is not an API key; it is the base URL of a running SearXNG instance. If you do not operate one, use Tavily and leave `SEARXNG_URL` empty. For a local instance:

@@ -19,3 +19,14 @@ PYTHONPATH=src python scripts/aaip3_quality_eval.py evaluate --results /tmp/aaip
 ```
 
 The expected result file is JSONL with `id`, `answer`, `cited_urls`, and `retrieved_urls` per case.
+
+
+## Public Hugging Face connection
+
+After the dataset exists as a public Hugging Face Dataset, it can be read without a token:
+
+```bash
+PYTHONPATH=src python scripts/aaip3_quality_eval.py pull --hf-repo AliErfun/aaip3-quality-eval
+```
+
+Creating or uploading the repository still requires authentication in the Hugging Face UI or a scoped write token. Public visibility only removes the read token requirement.

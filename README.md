@@ -70,6 +70,17 @@ TAVILY_API_KEY=... PYTHONPATH=src python scripts/aaip3_live_search_smoke.py --qu
 
 The adapters accept only HTTPS source URLs and preserve titles, URLs, and snippets for citations. The model still does not browse by itself; it calls this configured provider through `ToolRouter`.
 
+### Getting `SEARXNG_URL`
+
+`SEARXNG_URL` is not an API key; it is the base URL of a running SearXNG instance. If you do not operate one, use Tavily and leave `SEARXNG_URL` empty. For a local instance:
+
+```bash
+docker compose -f docker-compose.searxng.yml up -d
+export SEARXNG_URL=http://127.0.0.1:8080
+```
+
+The repository includes `deploy/searxng/settings.yml` with JSON enabled. For GitHub Actions, either use `TAVILY_API_KEY` or deploy SearXNG and set the repository variable `SEARXNG_URL`; do not use a public instance unless its JSON API is explicitly enabled and its terms permit automated access.
+
 ## Independent quality evaluation
 
 The frozen cases in `evals/quality_cases.jsonl` are authored for evaluation only and are not training data. The deterministic harness scores answer coverage, retrieval recall, citation coverage, and forbidden-claim safety without an LLM judge:
@@ -79,11 +90,14 @@ PYTHONPATH=src python scripts/aaip3_quality_eval.py validate
 PYTHONPATH=src python scripts/aaip3_quality_eval.py evaluate --results /tmp/aaip3-quality-results.jsonl
 ```
 
-To publish the frozen set to a private Hugging Face Dataset under the `AliErfun` account, use a scoped token and an explicit repository name:
+To publish the frozen set to a public or private Hugging Face Dataset under the `AliErfun` account, creation/upload still requires an authenticated write token, but readers of a public dataset do not:
 
 ```bash
-HF_TOKEN=... PYTHONPATH=src python scripts/aaip3_quality_eval.py publish --hf-repo AliErfun/aaip3-quality-eval
+HF_TOKEN=... PYTHONPATH=src python scripts/aaip3_quality_eval.py publish --public --hf-repo AliErfun/aaip3-quality-eval
+PYTHONPATH=src python scripts/aaip3_quality_eval.py pull --hf-repo AliErfun/aaip3-quality-eval
 ```
+
+You can create the public repository in the Hugging Face web UI first; the `pull` command then works with no token. For a private dataset, omit `--public` and use a scoped `HF_TOKEN`.
 
 ## Research and limits
 

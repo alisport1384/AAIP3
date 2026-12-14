@@ -164,3 +164,19 @@ python -m compileall -q src scripts tests
 - `aaip3_quality_eval.py`: اعتبارسنجی dataset، ارزیابی JSONL نتایج و انتشار اختیاری به Dataset خصوصی در حساب `AliErfun`.
 - workflow `aaip3_live_search_smoke.yml`: فقط با ورودی دستی و secret/variable backend اجرا می‌شود.
 - workflow CPU اکنون quality dataset را هم اعتبارسنجی می‌کند.
+
+
+## مرحله H — پیکربندی SearXNG و اتصال dataset عمومی
+
+### نتیجهٔ واقعی
+
+- backend زنده با Tavily با کلید ارائه‌شده آزمایش شد و ۳ نتیجهٔ واقعی با URL و snippet برگشت.
+- `SEARXNG_URL` فقط آدرس یک instance فعال SearXNG است؛ مقدار آن از Hugging Face یا Tavily به‌دست نمی‌آید.
+- برای local، `docker-compose.searxng.yml` و `deploy/searxng/settings.yml` با فرمت JSON اضافه شد؛ URL پیش‌فرض `http://127.0.0.1:8080` است.
+- اگر instance SearXNG وجود ندارد، Tavily انتخاب می‌شود و `SEARXNG_URL` باید خالی بماند.
+
+### Hugging Face عمومی
+
+- ساخت repository یا آپلود فایل حتی برای dataset عمومی به authentication نیاز دارد؛ «عمومی» فقط نیاز به توکن هنگام خواندن را حذف می‌کند.
+- `scripts/aaip3_quality_eval.py pull` با `token=None` فقط dataset عمومی را می‌خواند؛ بنابراین پس از ساخت `AliErfun/aaip3-quality-eval` در رابط وب، اتصال بدون توکن ممکن است.
+- `publish --public` برای انتشار عمومی اضافه شد، اما همچنان به `HF_TOKEN` نوشتن محدود و جدا نیاز دارد.

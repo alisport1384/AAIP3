@@ -35,7 +35,7 @@ def load_outputs(path: str | Path) -> list[EvaluationOutput]:
     return outputs
 
 
-def publish_dataset(dataset: str | Path, repo_id: str, token: str | None) -> dict[str, object]:
+def publish_dataset(dataset: str | Path, repo_id: str, token: str | None, *, private: bool = True) -> dict[str, object]:
     try:
         from huggingface_hub import HfApi
     except ImportError as error:
@@ -43,7 +43,7 @@ def publish_dataset(dataset: str | Path, repo_id: str, token: str | None) -> dic
     source = Path(dataset)
     cases = load_quality_cases(source)
     api = HfApi(token=token)
-    api.create_repo(repo_id=repo_id, repo_type="dataset", private=True, exist_ok=True)
+    api.create_repo(repo_id=repo_id, repo_type="dataset", private=private, exist_ok=True)
     api.upload_file(
         path_or_fileobj=str(source),
         path_in_repo="quality_cases.jsonl",
@@ -51,7 +51,32 @@ def publish_dataset(dataset: str | Path, repo_id: str, token: str | None) -> dic
         repo_type="dataset",
         commit_message="Update independent AAIP3 quality cases",
     )
-    return {"repo_id": repo_id, "cases": len(cases), "private": True, "token_present": bool(token)}
+    return {"repo_id": repo_id, "cases": len(cases), "private": private, "token_present": bool(token)}
+
+
+def pull_public_dataset(
+    repo_id: str,
+    destination: str | Path,
+    filename: str = "quality_cases.jsonl",
+) -> dict[str, object]:
+    try:
+        from huggingface_hub import hf_hub_download
+    except ImportError as error:
+        raise RuntimeError("huggingface_hub is required for public dataset pull") from error
+    target = hf_hub_download(
+        repo_id=repo_id,
+        filename=filename,
+        repo_type="dataset",
+        token=None,
+        local_dir=str(destination),
+    )
+    cases = load_quality_cases(target)
+    return {
+        "repo_id": repo_id,
+        "file": str(target),
+        "cases": len(cases),
+        "token_used": False,
+    }
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -61,9 +86,14 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("validate", help="Validate the independent quality cases")
     evaluate = commands.add_parser("evaluate", help="Score a JSONL file of model outputs")
     evaluate.add_argument("--results", required=True)
-    publish = commands.add_parser("publish", help="Publish the frozen cases to a private HF Dataset")
+    publish = commands.add_parser("publish", help="Publish the frozen cases to an HF Dataset")
     publish.add_argument("--hf-repo", required=True)
     publish.add_argument("--hf-token-env", default="HF_TOKEN")
+    publish.add_argument("--public", action="store_true", help="Create a public dataset; write still requires authentication")
+    pull = commands.add_parser("pull", help="Read a public HF Dataset without a token")
+    pull.add_argument("--hf-repo", required=True)
+    pull.add_argument("--filename", default="quality_cases.jsonl")
+    pull.add_argument("--dest", default=str(ROOT / "evals" / "from-hf"))
     return parser
 
 
@@ -80,7 +110,10 @@ def main() -> None:
         return
     if args.command == "publish":
         token = os.environ.get(args.hf_token_env)
-        print_json(publish_dataset(args.dataset, args.hf_repo, token))
+        print_json(publish_dataset(args.dataset, args.hf_repo, token, private=not args.public))
+        return
+    if args.command == "pull":
+        print_json(pull_public_dataset(args.hf_repo, args.dest, args.filename))
         return
 
 
